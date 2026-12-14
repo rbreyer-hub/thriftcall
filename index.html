@@ -26,6 +26,9 @@
   .Buy { color:var(--buy); } .Maybe { color:var(--maybe); } .Pass { color:var(--pass); }
   summary { cursor:pointer; font-weight:600; }
   details > * + * { margin-top:10px; }
+  .row a { color:var(--accent); }
+  .row strong { white-space:nowrap; text-align:right; }
+  #ebay { display:block; }
   .row { display:flex; justify-content:space-between; gap:10px; border-top:1px solid var(--line); padding-top:8px; overflow-wrap:anywhere; }
   [hidden] { display:none !important; }
 </style>
@@ -52,10 +55,10 @@
     <label>Sticker price ($)<input id="cost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="What does the tag say?"></label>
     <label>Item (fix it if it's wrong)<input id="item"></label>
     <button type="button" id="again">Check prices again</button>
-    <details>
-      <summary>Sales this is based on</summary>
+    <details open>
+      <summary>Recent sales (tap one to view it)</summary>
       <div id="matches"></div>
-      <a class="btn" id="ebay" target="_blank" rel="noreferrer">Open eBay sold listings</a>
+      <a class="btn" id="ebay" target="_blank" rel="noreferrer">See more on eBay</a>
     </details>
     <button type="button" id="save">Save this find</button>
   </section>
@@ -128,6 +131,18 @@ function row(left, right, cls) {
   div.append(a, b); return div;
 }
 
+function saleRow(sale) {
+  const day = sale.last_sold ? " · " + new Date(sale.last_sold).toLocaleDateString(undefined, {month: "short", day: "numeric", timeZone: "UTC"}) : "";
+  const div = row("", (typeof sale.price === "number" ? money(sale.price) : "") + day);
+  const link = /^https:\/\//.test(sale.url || "") ? sale.url : /^\d+$/.test(sale.item_id || "") ? "https://www.ebay.com/itm/" + sale.item_id : "";
+  if (link) {
+    const a = document.createElement("a");
+    a.href = link; a.target = "_blank"; a.rel = "noreferrer"; a.textContent = sale.title;
+    div.firstChild.append(a);
+  } else div.firstChild.textContent = sale.title;
+  return div;
+}
+
 async function prices(mine) {
   const item = $("item").value.trim();
   comps = null; $("matches").replaceChildren(); show();
@@ -141,7 +156,7 @@ async function prices(mine) {
     const stats = data.stats || {};
     if (!(stats.median > 0)) { $("status").textContent = "No sales found. Shorten the item name and check again."; return; }
     comps = {median: stats.median, count: stats.used_for_stats ?? stats.count ?? 0};
-    $("matches").replaceChildren(...(data.items || []).slice(0, 5).map(s => row(s.title, typeof s.price === "number" ? money(s.price) : "")));
+    $("matches").replaceChildren(...(data.items || []).slice(0, 10).map(saleRow));
     $("status").textContent = ""; show();
   } catch (error) {
     if (mine === turn) $("status").textContent = "Couldn't get prices: " + error.message;
